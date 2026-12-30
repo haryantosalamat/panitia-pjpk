@@ -1,23 +1,27 @@
 'use strict';
 // Kehadiran dan TP. Semua nama dan rekod kekal dalam localStorage telefon ini; tiada yang dihantar ke mana-mana.
 // murid: {kelas:[{id,n,x?}]} (x = dikeluarkan daripada senarai, disimpan untuk rekod lama)
-// rekod: {kelas:{tarikh:{topik,h:{id:'H'|'T'},tp:{id:1..6}}}}
+// rekod: {kelas:{tarikh:{k,topik,h:{id:'H'|'T'},tp:{id:1..6}}}} (k = kehadiran sudah direkod)
+// Guru hanya menanda yang tidak hadir. Sebaik sahaja sesi direkod, murid lain disimpan sebagai 'H',
+// jadi hari tanpa rekod berbeza daripada hari semua hadir, dan murid baharu tidak dikira dalam sesi lama.
 const baca=k=>{try{return JSON.parse(localStorage.getItem('pjpk-'+k))||{}}catch{return{}}};
 const tulis=(k,v)=>{try{localStorage.setItem('pjpk-'+k,JSON.stringify(v));return true}catch{mesej('Tidak dapat menyimpan. Storan telefon mungkin penuh atau Safari dalam mod Private.',0);return false}};
 const K={kelas:null,tkh:null,mod:'h',sunting:false};
 const semuaKelas=()=>[1,2,3,4,5].flatMap(t=>KELAS[t].map(x=>`${t} ${x}`));
 const murid=()=>(baca('murid')[K.kelas]||[]).filter(m=>!m.x);
 const sesi=()=>baca('rekod')[K.kelas]?.[K.tkh]||{topik:'',h:{},tp:{}};
-const ubahSesi=f=>{const r=baca('rekod'),s=sesi();f(s);const ada=s.topik||Object.keys(s.h).length||Object.keys(s.tp).length;
-  r[K.kelas]??={};if(ada)r[K.kelas][K.tkh]=s;else delete r[K.kelas][K.tkh];return tulis('rekod',r)};
+const ubahSesi=f=>{const r=baca('rekod'),s=sesi();f(s);
+  if(!s.k||K.tkh>=hariIni())murid().forEach(m=>s.h[m.id]??='H');
+  s.k=1;r[K.kelas]??={};r[K.kelas][K.tkh]=s;return tulis('rekod',r)};
 const tarikhMs=s=>{const[y,m,d]=s.split('-').map(Number);return `${['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'][new Date(y,m-1,d).getDay()]}, ${d} ${BULAN[m-1]} ${y}`};
 const bilang=s=>{const M=murid();let h=0,t=0,tp=0;for(const m of M){s.h[m.id]==='H'?h++:s.h[m.id]==='T'?t++:0;if(s.tp[m.id])tp++}return{n:M.length,h,t,tp}};
-const teksKira=()=>{const b=bilang(sesi());return K.mod==='h'?`${b.h} hadir · ${b.t} tidak hadir · ${b.n-b.h-b.t} belum ditanda`:`${b.tp} daripada ${b.n-b.t} murid sudah diberi TP`};
+const teksKira=()=>{const s=sesi(),b=bilang(s);return K.mod==='h'?(s.k?`${b.h} hadir · ${b.t} tidak hadir`:`Belum direkod · ${b.n} murid`):`${b.tp} daripada ${b.n-b.t} murid sudah diberi TP`};
 
-const barisH=(m,s)=>`<li data-id="${m.id}"><span class="nm">${esc(m.n)}</span><span class="ht"><button data-h="H" aria-pressed="${s.h[m.id]==='H'}" aria-label="Hadir: ${esc(m.n)}">Hadir</button><button data-h="T" aria-pressed="${s.h[m.id]==='T'}" aria-label="Tidak hadir: ${esc(m.n)}">Tidak</button></span></li>`;
+const barisH=(m,s)=>`<li data-id="${m.id}"><span class="nm">${esc(m.n)}</span><span class="ht"><button data-h="T" aria-pressed="${s.h[m.id]==='T'}" aria-label="Tidak hadir: ${esc(m.n)}">Tidak</button></span></li>`;
 const barisTP=(m,s)=>s.h[m.id]==='T'?`<li class="tiada"><span class="nm">${esc(m.n)}</span><small>Tidak hadir</small></li>`:
   `<li class="tpb" data-id="${m.id}"><span class="nm">${esc(m.n)}</span><span class="tp" role="group" aria-label="TP ${esc(m.n)}">${[1,2,3,4,5,6].map(n=>`<button data-tp="${n}" aria-pressed="${s.tp[m.id]===n}" aria-label="TP${n}">${n}</button>`).join('')}</span></li>`;
 
+const butangH=s=>s.k?'<button class="btn dua" id="buang">Buang rekod hari ini</button>'.replace('hari ini',K.tkh===hariIni()?'hari ini':'tarikh ini'):'<button class="btn" id="semua-h">Semua hadir</button>';
 const paparKelas=async()=>{
   K.kelas??=ingat('kelas-kini');K.tkh??=hariIni();if(!semuaKelas().includes(K.kelas))K.kelas=null;
   const D=baca('murid'),bil=k=>(D[k]||[]).filter(m=>!m.x).length;
@@ -34,7 +38,7 @@ const paparKelas=async()=>{
   isi.innerHTML=`${kepala}<div class="isi borang"><div class="dua-l"><div>${pilih}</div><div><label for="tkh">Tarikh</label><input type="date" id="tkh" value="${K.tkh}"></div></div>
   <label for="topik">Topik${w?` (RPH Minggu ${w.m})`:''}</label>${T.length?`<select id="topik"><option value="">Pilih topik</option>${T.map(t=>`<option${t===s.topik?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input id="topik" value="${esc(s.topik)}" placeholder="Taip topik" autocomplete="off">`}
   <div class="mod" role="group" aria-label="Paparan">${[['h','Kehadiran'],['tp','TP'],['r','Rekod']].map(([a,b])=>`<button data-mod="${a}" aria-pressed="${K.mod===a}">${b}</button>`).join('')}</div>
-  ${K.mod==='r'?rekod(M):`<p class="kira" id="kira" aria-live="polite">${teksKira()}</p>${K.mod==='h'?'<button class="btn dua" id="semua-h">Tanda semua yang belum ditanda sebagai hadir</button>':'<p class="kecil">Tekan 1 hingga 6. Tekan sekali lagi untuk membuang TP.</p>'}<ul class="murid">${M.map(m=>K.mod==='h'?barisH(m,s):barisTP(m,s)).join('')}</ul>`}</div>`;
+  ${K.mod==='r'?rekod(M):`<p class="kira" id="kira" aria-live="polite">${teksKira()}</p>${K.mod==='h'?`<p class="kecil">Tekan Tidak bagi murid yang tidak hadir. Yang lain dikira hadir.</p><div id="rekod-h">${butangH(s)}</div>`:'<p class="kecil">Tekan 1 hingga 6. Tekan sekali lagi untuk membuang TP.</p>'}<ul class="murid">${M.map(m=>K.mod==='h'?barisH(m,s):barisTP(m,s)).join('')}</ul>`}</div>`;
 };
 const rekod=M=>{
   const R=baca('rekod')[K.kelas]||{},H=Object.keys(R).sort().reverse();
@@ -71,17 +75,18 @@ const pulih=async f=>{
   for(const[k,L]of Object.entries(d.murid)){if(!semuaKelas().includes(k)||!Array.isArray(L))continue;const peta={};M[k]??=[];
     for(const m of L){const a=M[k].find(x=>x.id===m.id||x.n.toUpperCase()===String(m.n).toUpperCase());if(a)peta[m.id]=a.id;else{const id=String(m.id).replace(/\W/g,'');peta[m.id]=id;M[k].push({id,n:String(m.n),...(m.x?{x:1}:{})})}}
     R[k]??={};const tukar=o=>Object.fromEntries(Object.entries(o||{}).filter(([i])=>peta[i]).map(([i,v])=>[peta[i],v]));
-    for(const[t,s]of Object.entries(d.rekod[k]||{})){if(!/^\d{4}-\d\d-\d\d$/.test(t))continue;const a=R[k][t]||{topik:'',h:{},tp:{}};R[k][t]={topik:a.topik||String(s.topik||''),h:{...tukar(s.h),...a.h},tp:{...tukar(s.tp),...a.tp}}}}
+    for(const[t,s]of Object.entries(d.rekod[k]||{})){if(!/^\d{4}-\d\d-\d\d$/.test(t))continue;const a=R[k][t]||{topik:'',h:{},tp:{}};R[k][t]={...(a.k||s.k?{k:1}:{}),topik:a.topik||String(s.topik||''),h:{...tukar(s.h),...a.h},tp:{...tukar(s.tp),...a.tp}}}}
   if(tulis('murid',M)&&tulis('rekod',R)){mesej('Salinan dipulihkan.');papar()}
 };
 document.addEventListener('click',e=>{
   if(laman()!=='kelas')return;const b=e.target.closest('#isi button');if(!b)return;
   const li=b.closest('li[data-id]'),id=li?.dataset.id;
-  if(b.dataset.h){const v=b.dataset.h;if(ubahSesi(s=>{if(s.h[id]===v)delete s.h[id];else s.h[id]=v;if(s.h[id]==='T')delete s.tp[id]})){const s=sesi();li.querySelectorAll('[data-h]').forEach(x=>x.setAttribute('aria-pressed',s.h[id]===x.dataset.h));$('#kira').textContent=teksKira()}}
+  if(b.dataset.h){const v=b.dataset.h;if(ubahSesi(s=>{s.h[id]=s.h[id]===v?'H':v;if(s.h[id]==='T')delete s.tp[id]})){const s=sesi();li.querySelectorAll('[data-h]').forEach(x=>x.setAttribute('aria-pressed',s.h[id]===x.dataset.h));$('#kira').textContent=teksKira();$('#rekod-h').innerHTML=butangH(s)}}
   else if(b.dataset.tp){const v=+b.dataset.tp;if(ubahSesi(s=>{if(s.tp[id]===v)delete s.tp[id];else s.tp[id]=v})){const s=sesi();li.querySelectorAll('[data-tp]').forEach(x=>x.setAttribute('aria-pressed',s.tp[id]===+x.dataset.tp));$('#kira').textContent=teksKira()}}
   else if(b.dataset.mod){K.mod=b.dataset.mod;papar()}
   else if(b.dataset.sesi){K.tkh=b.dataset.sesi;K.mod='h';scrollTo(0,0);papar()}
-  else if(b.id==='semua-h'){if(ubahSesi(s=>murid().forEach(m=>s.h[m.id]??='H')))papar()}
+  else if(b.id==='semua-h'){if(ubahSesi(()=>{}))papar()}
+  else if(b.id==='buang'){if(!b.dataset.pasti){b.dataset.pasti=1;b.textContent='Tekan sekali lagi untuk buang kehadiran dan TP';return}const r=baca('rekod');delete r[K.kelas]?.[K.tkh];if(tulis('rekod',r)){mesej('Rekod dibuang.');papar()}}
   else if(b.id==='simpan-nama')simpanNama();
   else if(b.id==='sunting'){K.sunting=true;scrollTo(0,0);papar()}
   else if(b.id==='batal'){K.sunting=false;papar()}
