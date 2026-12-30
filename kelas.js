@@ -1,12 +1,13 @@
 'use strict';
-// Kehadiran dan TP. Semua nama dan rekod kekal dalam localStorage telefon ini; tiada yang dihantar ke mana-mana.
+// Kehadiran dan TP. Nama dan rekod disimpan dalam localStorage telefon ini. Jika guru menyambung Google Sheet sendiri, sheet.js menghantarnya ke sana.
 // murid: {kelas:[{id,n,x?}]} (x = dikeluarkan daripada senarai, disimpan untuk rekod lama)
 // rekod: {kelas:{tarikh:{k,topik,h:{id:'H'|'T'},tp:{id:1..6}}}} (k = kehadiran sudah direkod)
 // Guru hanya menanda yang tidak hadir. Sebaik sahaja sesi direkod, murid lain disimpan sebagai 'H',
 // jadi hari tanpa rekod berbeza daripada hari semua hadir, dan murid baharu tidak dikira dalam sesi lama.
 const baca=k=>{try{return JSON.parse(localStorage.getItem('pjpk-'+k))||{}}catch{return{}}};
-const tulis=(k,v)=>{try{localStorage.setItem('pjpk-'+k,JSON.stringify(v));return true}catch{mesej('Tidak dapat menyimpan. Storan telefon mungkin penuh atau Safari dalam mod Private.',0);return false}};
-const K={kelas:null,tkh:null,mod:'h',sunting:false};
+// dalaman = ditulis oleh sheet.js, jadi tidak perlu dihantar semula
+const tulis=(k,v,dalaman)=>{try{localStorage.setItem('pjpk-'+k,JSON.stringify(v));if(!dalaman)dataDisimpan();return true}catch{mesej('Tidak dapat menyimpan. Storan telefon mungkin penuh atau Safari dalam mod Private.',0);return false}};
+const K={kelas:null,tkh:null,mod:'h',sunting:false,panel:false};
 const semuaKelas=()=>[1,2,3,4,5].flatMap(t=>KELAS[t].map(x=>`${t} ${x}`));
 const murid=()=>(baca('murid')[K.kelas]||[]).filter(m=>!m.x);
 const sesi=()=>baca('rekod')[K.kelas]?.[K.tkh]||{topik:'',h:{},tp:{}};
@@ -26,11 +27,12 @@ const paparKelas=async()=>{
   K.kelas??=ingat('kelas-kini');K.tkh??=hariIni();if(!semuaKelas().includes(K.kelas))K.kelas=null;
   const D=baca('murid'),bil=k=>(D[k]||[]).filter(m=>!m.x).length;
   const pilih=`<label for="kk">Kelas</label><select id="kk"><option value="">Pilih kelas</option>${semuaKelas().map(k=>`<option value="${k}"${k===K.kelas?' selected':''}>${k}${bil(k)?` (${bil(k)})`:''}</option>`).join('')}</select>`;
-  const kepala=`<section class="tajuk"><h2>Kelas saya</h2><p>Kehadiran dan TP. Versi ujian.</p></section>`;
+  const kepala=`<section class="tajuk"><h2>Kelas saya</h2><p>Kehadiran dan TP</p><button class="kini st" id="sh-status">${esc(teksStatus())}</button></section>`;
+  if(K.panel){isi.innerHTML=`${kepala}<div class="isi borang">${panelSheet()}</div>`;return}
   const M=K.kelas?murid():[];
   if(!K.kelas){isi.innerHTML=`${kepala}<div class="isi borang">${pilih}<p class="kecil">Pilih kelas, kemudian tampal senarai nama murid sekali sahaja.</p>${salinan()}</div>`;return}
   if(K.sunting||!M.length){
-    isi.innerHTML=`${kepala}<div class="isi borang">${pilih}<label for="nama">Nama murid ${K.kelas}, satu nama setiap baris</label><textarea id="nama" rows="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Tampal senarai nama di sini">${esc(M.map(m=>m.n).join('\n'))}</textarea><button class="btn" id="simpan-nama">Simpan senarai</button>${M.length?'<button class="btn dua" id="batal">Batal</button>':''}<p class="kecil">Nama disimpan dalam telefon ini sahaja, tidak di internet.</p>${M.length?'':salinan()}</div>`;return}
+    isi.innerHTML=`${kepala}<div class="isi borang">${pilih}<label for="nama">Nama murid ${K.kelas}, satu nama setiap baris</label><textarea id="nama" rows="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Tampal senarai nama di sini">${esc(M.map(m=>m.n).join('\n'))}</textarea><button class="btn" id="simpan-nama">Simpan senarai</button>${M.length?'<button class="btn dua" id="batal">Batal</button>':''}<p class="kecil">${sheet()?'Nama disimpan dalam peranti ini dan Google Sheet anda.':'Nama disimpan dalam peranti ini sahaja, tidak di internet.'}</p>${M.length?'':salinan()}</div>`;return}
   const s=sesi(),w=MG.find(x=>x.a<=K.tkh&&K.tkh<=x.b);let L=[];
   if(w)try{L=(await ambil(`data/rph${K.kelas[0]}.json`))[w.m]||[]}catch{}
   if(laman()!=='kelas')return;
@@ -48,7 +50,7 @@ const rekod=M=>{
   <button class="btn" id="csv">Hantar rekod ${K.kelas} (Excel/Sheets)</button>`:'<p class="kosong">Belum ada rekod untuk kelas ini.</p>'}
   <button class="btn dua" id="sunting">Ubah senarai nama</button>${salinan()}`;
 };
-const salinan=()=>`<section class="pasang"><h3>Salinan data</h3><p>Rekod hanya ada dalam telefon ini. Simpan salinan ke Files dari semasa ke semasa.</p><button class="btn dua" id="sandar">Simpan salinan</button><label class="btn dua" for="pulih">Pulihkan daripada salinan</label><input type="file" id="pulih" accept=".txt,.json,text/plain" class="sorok"></section>`;
+const salinan=()=>`<section class="pasang"><h3>Salinan data</h3><p>${sheet()?'Data anda ada dalam Google Sheet. Salinan ini pilihan sahaja.':'Rekod hanya ada dalam peranti ini. Simpan salinan ke Files dari semasa ke semasa.'}</p><button class="btn dua" id="sandar">Simpan salinan</button><label class="btn dua" for="pulih">Pulihkan daripada salinan</label><input type="file" id="pulih" accept=".txt,.json,text/plain" class="sorok"></section>`;
 
 const simpanNama=()=>{
   const lama=baca('murid'),A=lama[K.kelas]||[],nampak=new Set(),baharu=[];
