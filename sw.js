@@ -1,6 +1,6 @@
 // Halaman dan data: salinan di telefon dipaparkan dahulu, versi baharu diambil di latar dan dipakai pada bukaan seterusnya.
 // Fail Word/Excel: rangkaian dahulu; salinan terakhir digunakan apabila tiada internet.
-const V='pjpk-3',FAIL='pjpk-fail';
+const V='pjpk-4',FAIL='pjpk-fail';
 const ASAS=['./','app.css','app.js','kelas.js','manifest.webmanifest','lib/barlow.woff2','lib/jszip.min.js','ikon/logo.png','ikon/180.png','ikon/192.png','data/takwim.json','data/fail.json',...[1,2,3,4,5].map(t=>`data/rph${t}.json`)];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(ASAS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('pjpk-')&&n!==V&&n!==FAIL).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
