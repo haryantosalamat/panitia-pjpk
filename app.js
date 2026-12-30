@@ -114,4 +114,8 @@ addEventListener('hashchange',()=>{mesej('');sedia=null;scrollTo(0,0);papar()});
 let hari=hariIni();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hari!==hariIni()&&MG.length){hari=hariIni();M=kini();papar()}});
 const mula=async()=>{try{TAK=await ambil('data/takwim.json');MG=TAK.filter(w=>w.m);M??=kini()}catch{}papar()};
 mula();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator){
+  // Versi baharu yang siap sejurus selepas app dibuka terus dipakai; selepas itu, tunggu bukaan seterusnya.
+  if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(performance.now()<8000)location.reload()},{once:true});
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}

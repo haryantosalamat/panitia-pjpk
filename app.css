@@ -4,6 +4,8 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
 h1,h2,h3,.no{font-family:Barlow,"Arial Narrow",system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}
+/* Jalur tetap di belakang jam dan bateri iPhone supaya kandungan tidak bertindih semasa skrol */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--roy);z-index:4}
 header{background:var(--roy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;gap:12px;align-items:center}
 header img{background:#fff;border-radius:50%}header h1{font-size:25px}header p{margin:0;font-size:14px;color:#cfe0ff}
 main{max-width:680px;margin:0 auto;outline:0}
