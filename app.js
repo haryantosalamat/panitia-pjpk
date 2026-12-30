@@ -91,10 +91,10 @@ const bukaFail=async(b,url,nama,kelas)=>{
   finally{b.disabled=false}
 };
 
-const laman=()=>{const h=location.hash.slice(1);return['takwim','cari','fail'].includes(h)?h:'minggu'};
+const laman=()=>{const h=location.hash.slice(1);return['kelas','takwim','cari','fail'].includes(h)?h:'minggu'};
 const papar=async()=>{
   const l=laman();document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+l?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  try{await{minggu:paparMinggu,takwim:paparTakwim,cari:paparCari,fail:paparFail}[l]()}
+  try{await{minggu:paparMinggu,kelas:paparKelas,takwim:paparTakwim,cari:paparCari,fail:paparFail}[l]()}
   catch{isi.innerHTML='<div class="isi"><p class="kosong">Data tidak dapat dimuatkan. Semak internet, kemudian cuba lagi.</p><button class="btn" id="semula">Cuba lagi</button></div>'}
 };
 isi.addEventListener('click',e=>{
@@ -111,7 +111,7 @@ isi.addEventListener('input',e=>{if(e.target.id==='q'){carian=e.target.value;has
 isi.addEventListener('change',e=>{if(e.target.id==='kelas')simpan('kelas-'+T,e.target.value)});
 addEventListener('hashchange',()=>{mesej('');sedia=null;scrollTo(0,0);papar()});
 // App yang dibuka semula pada hari lain kembali ke minggu semasa.
-let hari=hariIni();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hari!==hariIni()&&MG.length){hari=hariIni();M=kini();papar()}});
+let hari=hariIni();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hari!==hariIni()&&MG.length){hari=hariIni();M=kini();K.tkh=hari;if(!K.sunting)papar()}});
 const mula=async()=>{try{TAK=await ambil('data/takwim.json');MG=TAK.filter(w=>w.m);M??=kini()}catch{}papar()};
 mula();
 if('serviceWorker'in navigator){
